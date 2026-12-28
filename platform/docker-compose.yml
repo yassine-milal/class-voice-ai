@@ -1,0 +1,82 @@
+# The class platform: dashboard, n8n and the gateway in front of them. It needs no graphics card.
+name: class-voice-platform
+
+services:
+  dashboard:
+    build: ./dashboard
+    image: class-voice-dashboard:1.0.0
+    restart: unless-stopped
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL}
+      AI_KEY: ${AI_KEY}                        # the platform's own key, made with manage.py
+      PER_MINUTE: ${PER_MINUTE:-60}            # AI requests per student
+      PER_DAY: ${PER_DAY:-1000}
+    volumes:
+      - dashboard_data:/state
+    networks: [closed]
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.49.9
+    restart: unless-stopped
+    environment:
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      N8N_EDITOR_BASE_URL: ${PUBLIC_URL}
+      N8N_WEBHOOK_URL: ${PUBLIC_URL}/
+      N8N_PROXY_HOPS: "2"                      # Cloudflare tunnel, then the gateway below
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"     # no questionnaire at the first sign-in
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_COMMUNITY_PACKAGES_ENABLED: "false"  # no installing of extra code
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
+      NODES_EXCLUDE: '["n8n-nodes-base.executeCommand","n8n-nodes-base.localFileTrigger","n8n-nodes-base.readWriteFile","n8n-nodes-base.ssh","n8n-nodes-base.git"]'
+      EXECUTIONS_DATA_MAX_AGE: "72"            # hours that old runs are kept
+      N8N_CONCURRENCY_PRODUCTION_LIMIT: "40"   # most of them only wait for the AI, which has its own queue
+      EXECUTIONS_TIMEOUT: "180"
+      GENERIC_TIMEZONE: ${TIMEZONE:-Europe/Paris}
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks: [closed]
+    mem_limit: 1536m
+    cpus: 2
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 40s
+
+  gateway:                                     # the only way in and the only way out
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    environment:
+      AI_URL: ${AI_URL}
+      AI_KEY: ${AI_KEY}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    ports:
+      - "${LISTEN:-127.0.0.1}:${PORT:-5679}:8080"       # dashboard, n8n and the AI API
+    extra_hosts:
+      - "${AI_HOST}:${AI_IP}"
+    networks:
+      open: {}
+      closed:
+        aliases: [ai]
+    mem_limit: 128m
+
+networks:
+  open: {}
+  closed:
+    internal: true                             # no internet, no home network
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated   # not even this machine itself
+
+volumes:
+  n8n_data:
+  dashboard_data:

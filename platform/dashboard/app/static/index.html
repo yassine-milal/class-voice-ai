@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Class AI</title>
+<link rel="stylesheet" href="style.css">
+<script src="voice.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<p id="loading">Loading</p>
+<noscript><p>This page needs JavaScript.</p></noscript>
+
+<main id="door" class="door" hidden>
+  <h1>Build a voice assistant in n8n</h1>
+  <p>You get your own n8n, a working voice workflow and an AI key. You need a browser and nothing else.</p>
+  <form id="join" hidden>
+    <h2 id="join-title">Create your account</h2>
+    <label>Class code<input name="code" required autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60"></label>
+    <div class="two">
+      <label>First name<input name="first" required autocomplete="given-name" maxlength="32"></label>
+      <label>Last name<input name="last" required autocomplete="family-name" maxlength="32"></label>
+    </div>
+    <label>Email<input name="email" type="email" required autocomplete="email" maxlength="120"></label>
+    <div id="join-password"><label>Password<input name="password" type="password" required minlength="8" maxlength="64" autocomplete="new-password" aria-describedby="rule"></label>
+    <p id="rule" class="quiet">8 characters or more, with a number and a capital letter. Use a new password, not one from another site.</p></div>
+    <p id="join-ask" class="quiet" hidden>The owner decides who gets in. After that, your account is made and you are signed in here and in n8n by itself.</p>
+    <p class="error" role="alert"></p>
+    <button class="main" id="join-button">Create account</button>
+    <p>Already have one? <a href="#login">Sign in</a></p>
+  </form>
+  <section id="wait" hidden>
+    <h2 id="wait-title">Your request is sent</h2>
+    <p id="wait-text"></p>
+    <p><button type="button" class="plain" id="ask-again">Ask with another email</button></p>
+  </section>
+  <form id="finish" hidden>
+    <h2>You're in</h2>
+    <p id="finish-text"></p>
+    <label>Password<input name="password" type="password" required minlength="8" maxlength="64" autocomplete="new-password" aria-describedby="rule2"></label>
+    <p id="rule2" class="quiet">8 characters or more, with a number and a capital letter. Use a new password, not one from another site.</p>
+    <p class="error" role="alert"></p>
+    <button class="main">Create account</button>
+  </form>
+  <form id="login" hidden>
+    <h2>Sign in</h2>
+    <label>Email<input name="email" type="email" required autocomplete="email" maxlength="120"></label>
+    <label>Password<input name="password" type="password" required maxlength="64" autocomplete="current-password"></label>
+    <p class="error" role="alert"></p>
+    <button class="main">Sign in</button>
+    <p>New here? <a href="#join">Join</a> with the class code.</p>
+    <p class="quiet">Forgot your password? Ask the owner of this class for a reset link.</p>
+  </form>
+</main>
+
+<div id="app" hidden>
+  <header>
+    <span class="brand">Class AI</span>
+    <nav aria-label="Pages">
+      <a href="#talk">Talk</a>
+      <a href="#api">API</a>
+      <a href="#docs">Documentation</a>
+      <a href="#pc">PC</a>
+      <a href="#class" id="owner-link" hidden>Class</a>
+    </nav>
+    <span id="ai" role="status"></span>
+    <a id="open-n8n" class="main" href="/home/workflows" target="n8n">Open n8n</a>
+    <button id="logout" type="button" class="plain">Sign out</button>
+  </header>
+
+  <main id="talk" class="talk" hidden>
+    <section class="chat" aria-label="Conversation">
+      <div id="notice" class="notice" hidden></div>
+      <ol id="log" aria-live="polite"></ol>
+      <p id="empty">Press the yellow button and talk, or type a message. It goes to your n8n workflow, and the answer comes back here.</p>
+      <div id="level" aria-hidden="true"></div>
+      <p id="say" role="status"></p>
+      <form id="ask">
+        <button id="mic" type="button" class="main">Speak</button>
+        <input id="text" aria-label="Message" placeholder="Type a message" autocomplete="off" maxlength="2000">
+        <button id="send">Send</button>
+      </form>
+      <div class="under">
+        <span class="options">
+          <label><input id="hands" type="checkbox" checked> Hands-free</label>
+          <label><input id="aloud" type="checkbox" checked> Read answers aloud</label>
+          <a href="#api-mouth">Change the voice</a>
+        </span>
+        <button id="fresh" type="button" class="plain">New conversation</button>
+      </div>
+    </section>
+    <aside aria-label="Webhooks">
+      <h2>Your webhooks</h2>
+      <h3>Input</h3>
+      <p>Gets your voice or text. Sends back the answer as text.</p>
+      <div class="copy" data-copy="input"></div>
+      <h3>Output</h3>
+      <p>Gets the answer as text. Sends back the voice.</p>
+      <div class="copy" data-copy="output"></div>
+      <p><a class="edit" target="n8n">Open this workflow in n8n</a></p>
+      <p class="quiet">Talk only uses the workflow <b id="workflow-name"></b>, not a copy or a second one.</p>
+      <div id="sleep-info"></div>
+      <h2>Last message, step by step</h2>
+      <ol id="trace"><li class="quiet">Nothing sent yet.</li></ol>
+    </aside>
+  </main>
+
+  <main id="api" class="text" hidden>
+    <h1>API</h1>
+    <p>The AI runs on one PC with a graphics card. You reach it with your key, from n8n or from your own code. It uses the same format as OpenAI.</p>
+    <dl class="facts">
+      <dt>Your key</dt><dd><div class="copy" data-copy="key" data-secret></div><p class="quiet">It's yours only. Don't put it on GitHub. Your n8n already has it, saved as "Class AI".</p></dd>
+      <dt>Address inside n8n</dt><dd><div class="copy" data-copy="inside"></div></dd>
+      <dt>Address everywhere else</dt><dd><div class="copy" data-copy="outside"></div></dd>
+      <dt>Model name</dt><dd><code>voice-assistant-chat</code><p class="quiet">Qwen3-VL 4B. Whatever name you send, you get this one.</p></dd>
+    </dl>
+    <ul class="toc"><li><a href="#api-all">Everything at a glance</a></li><li><a href="#api-text">Text in, text out</a></li><li><a href="#api-picture">Send a picture</a></li><li><a href="#api-tools">Let it use your tools</a></li><li><a href="#api-json">Get JSON back</a></li><li><a href="#api-ears">Voice in, text out</a></li><li><a href="#api-mouth">Text in, voice out</a></li><li><a href="#api-hooks">Your two webhooks</a></li><li><a href="#api-limits">Limits</a></li><li><a href="#api-errors">Errors</a></li><li><a href="#api-safe">Keep your key safe</a></li><li><a href="#api-not">What is not there</a></li></ul>
+
+    <h2 id="api-all">Everything at a glance</h2>
+    <div class="scroll"><table>
+      <tr><th>You want</th><th>Address</th><th>You send</th><th>You get</th></tr>
+      <tr><td>An answer</td><td><code>POST /chat/completions</code></td><td>Messages, also with pictures or tools</td><td>Text or JSON</td></tr>
+      <tr><td>Words from a recording</td><td><code>POST /audio/transcriptions</code></td><td>A sound file</td><td>Text</td></tr>
+      <tr><td>A voice</td><td><code>POST /audio/speech</code></td><td>Text, a voice and a speed</td><td>MP3 or WAV</td></tr>
+      <tr><td>The model name</td><td><code>GET /models</code></td><td>Nothing</td><td>A list with one model</td></tr>
+      <tr><td>Your whole assistant</td><td><a href="#api-hooks">Your two webhooks</a></td><td>Voice or text, without a key</td><td>The answer, then the voice</td></tr>
+    </table></div>
+    <p class="pick">Show examples in <span id="langs" role="group" aria-label="Example language"></span></p>
+    <p class="quiet" id="lang-note"></p>
+
+    <h2 id="api-text">Text in, text out</h2>
+    <p><code>POST /chat/completions</code> sends messages to the AI and returns its answer. It remembers nothing between two calls, so send the whole conversation each time.</p>
+    <pre data-example="chat"></pre>
+    <form class="try" data-try="chat"><input aria-label="Message to the AI" value="Give me a name for a small bakery." maxlength="500"><button>Try it</button><div class="result" role="status"></div></form>
+    <p>The answer is in <code>choices[0].message.content</code>. If <code>finish_reason</code> says <code>length</code>, it was cut because it became too long. You can also send:</p>
+    <div class="scroll"><table>
+      <tr><th>Setting</th><th>What it does</th></tr>
+      <tr><td><code>temperature</code></td><td>0 to 2. Low gives steady answers, high gives more surprising ones. Normally 1, and 0.2 in your starter workflow.</td></tr>
+      <tr><td><code>max_tokens</code></td><td>The longest answer, up to 250 tokens (about 180 words). That is also the normal value.</td></tr>
+      <tr><td><code>stop</code></td><td>A word or sign where the answer ends.</td></tr>
+      <tr><td><code>seed</code></td><td>The same number with temperature 0 usually gives the same answer again. Useful for tests.</td></tr>
+      <tr><td><code>top_p</code>, <code>frequency_penalty</code>, <code>presence_penalty</code></td><td>Work as they do at OpenAI.</td></tr>
+      <tr><td><code>stream</code></td><td>Accepted, but the answer still arrives all at once.</td></tr>
+    </table></div>
+
+    <h2 id="api-picture">Send a picture</h2>
+    <p>The AI can look at a photo, for example of a broken phone or a menu. Put the picture inside the message as a data URL (JPG or PNG). A link to a website does not work, because the AI has no internet. Large photos are made smaller by themselves.</p>
+    <pre data-example="picture"></pre>
+    <form class="try" data-try="picture"><input aria-label="Question about the picture" value="What do you see in this picture?" maxlength="500"><input type="file" accept="image/jpeg,image/png" aria-label="Picture"><button>Try it</button><div class="result" role="status"></div></form>
+
+    <h2 id="api-tools">Let it use your tools</h2>
+    <p>You describe a tool. If the AI needs it, it does not answer yet but returns <code>tool_calls</code>: the name of the tool and the values to use. Your code runs the tool and sends the result back, and then the AI answers.</p>
+    <pre data-example="tools"></pre>
+
+    <h2 id="api-json">Get JSON back</h2>
+    <p>Useful when your workflow needs separate values, such as a name and an amount. Describe the fields with <code>response_format</code>, and the answer is JSON with exactly those fields.</p>
+    <pre data-example="json"></pre>
+
+    <h2 id="api-ears">Voice in, text out</h2>
+    <p><code>POST /audio/transcriptions</code> takes a recording and returns the words. It hears by itself whether you speak English or French. Other languages come out wrong.</p>
+    <pre data-example="ears"></pre>
+    <form class="try" data-try="ears"><button>Record and try</button><div class="result" role="status"></div></form>
+    <div class="scroll"><table>
+      <tr><th>Field</th><th>What it does</th></tr>
+      <tr><td><code>file</code></td><td>WAV, MP3, WebM, Ogg, M4A or FLAC. 2 minutes and 8 MB at most.</td></tr>
+      <tr><td><code>response_format</code></td><td>Leave it out for <code>{"text": "..."}</code>, or send <code>text</code> for only the words.</td></tr>
+    </table></div>
+    <p>If nobody speaks in the recording, <code>text</code> is empty.</p>
+
+    <h2 id="api-mouth">Text in, voice out</h2>
+    <p><code>POST /audio/speech</code> reads a text aloud. Choose a voice below and listen to it.</p>
+    <pre data-example="mouth"></pre>
+    <form class="try" data-try="mouth"><select aria-label="Voice" id="voice"></select>
+      <input aria-label="Text to read" value="Hello, how can I help you today?" maxlength="500"><button>Try it</button><div class="result" role="status"></div></form>
+    <p id="voice-use"></p>
+    <div class="copy" data-copy="voice"></div>
+    <div class="scroll"><table>
+      <tr><th>Field</th><th>What it does</th></tr>
+      <tr><td><code>input</code></td><td>The text, up to 2000 characters. Emoji, links and signs such as * and # are left out.</td></tr>
+      <tr><td><code>voice</code></td><td>A name from the list. A name that does not exist gives the normal voice, without an error.</td></tr>
+      <tr><td><code>speed</code></td><td>0.7 to 1.5. Normally 1.15.</td></tr>
+      <tr><td><code>response_format</code></td><td><code>mp3</code> is normal. <code>wav</code> is about six times bigger.</td></tr>
+    </table></div>
+    <details><summary>All voice names</summary><div class="scroll"><table id="voice-names"></table></div></details>
+    <p class="quiet">French text needs a French voice. Arabic can't be read and gives error 400. If the graphics card is busy with something else, you hear a normal voice instead of a special one.</p>
+
+    <h2 id="api-hooks">Your two webhooks</h2>
+    <p>These run your own n8n workflow, so your page or app talks to the assistant you built. They need no key. They work after you click <b>Publish</b>.</p>
+    <div class="copy" data-copy="input"></div>
+    <div class="copy" data-copy="output"></div>
+    <pre data-example="hooks"></pre>
+    <div class="scroll"><table>
+      <tr><th>Webhook</th><th>You send (form fields)</th><th>You get</th></tr>
+      <tr><td>Input</td><td><code>text</code> or <code>audio</code> (a recording)<br><code>sessionId</code>: the same text for one conversation, so memory works<br><code>asleep</code>: <code>yes</code> or <code>no</code>, only for a sleep mode</td><td>JSON with <code>heard</code> (what it understood) and <code>reply</code> (the answer)</td></tr>
+      <tr><td>Output</td><td><code>text</code></td><td>An MP3 file</td></tr>
+    </table></div>
+    <p>This is how the starter does it. If you change the nodes, your own fields come back. A complete example is in <a href="#docs-page">Use your own web page</a>.</p>
+
+    <h2 id="api-limits">Limits</h2>
+    <table>
+      <tr><th>What</th><th>Limit</th></tr>
+      <tr><td>Requests</td><td id="limits"></td></tr>
+      <tr><td>One spoken question</td><td>Uses at least 3 requests: hearing, thinking and speaking. A long answer uses more.</td></tr>
+      <tr><td>One request</td><td>8 MB. A picture grows by a third when you send it, so 6 MB for a picture.</td></tr>
+      <tr><td>Instructions, conversation and answer together</td><td>About 2500 words. <b>If it is longer, the beginning is cut off without a warning</b>, and the AI may forget its instructions.</td></tr>
+      <tr><td>An answer</td><td>250 tokens, about 180 words.</td></tr>
+      <tr><td>At the same time</td><td>The AI answers one person at a time. You wait in line for up to 100 seconds.</td></tr>
+    </table>
+
+    <h2 id="api-errors">Errors</h2>
+    <p>An error looks like this. The message says what to do:</p>
+    <pre>{"error": {"message": "This API key is not valid.", "type": "api_error", "code": "invalid_api_key"}}</pre>
+    <table>
+      <tr><th>Number</th><th>What it means</th></tr>
+      <tr><td>400</td><td>Something in your request is wrong: an empty text, a sound file or picture that can't be read, a recording over 2 minutes, or Arabic to read aloud.</td></tr>
+      <tr><td>401</td><td>The key is wrong or missing. It must be sent as <code>Authorization: Bearer YOUR_KEY</code>.</td></tr>
+      <tr><td>403</td><td>The owner blocked this key.</td></tr>
+      <tr><td>404</td><td>The address is wrong. For a webhook: the workflow is not published.</td></tr>
+      <tr><td>413</td><td>The request is larger than 8 MB.</td></tr>
+      <tr><td>429</td><td>You reached a limit, or many people are using the AI. Wait a minute.</td></tr>
+      <tr><td>503</td><td>The AI is off. Ask the owner.</td></tr>
+      <tr><td>504</td><td>The AI took too long. Send something shorter.</td></tr>
+    </table>
+
+    <h2 id="api-safe">Keep your key safe</h2>
+    <ul>
+      <li>Everybody can read the code of a web page. Don't put your key in a page that other people open. Let the page call your webhooks instead, they need no key.</li>
+      <li>Don't put the key in a file you hand in or on GitHub. If it leaked, tell the owner, who can block it.</li>
+      <li>Anybody who has your webhook addresses can use your assistant, and that counts for your limits. You can change the addresses: see <a href="#docs-yours">More you can change</a>.</li>
+    </ul>
+
+    <h2 id="api-not">What is not there</h2>
+    <p>There are no embeddings, so nodes such as Vector Store don't work. For your own information, write it in Brain or use a <a href="#docs-table">data table</a>. The AI can't make pictures, and it can't search the internet.</p>
+  </main>
+
+  <main id="docs" class="text" hidden>
+    <h1>Documentation</h1>
+    <p>Four steps, and you have an assistant that you talk to and that answers with a voice. Everything after that is extra.</p>
+
+    <h2 id="docs-start">1. Talk to it</h2>
+    <img src="guide-talk.jpg" alt="The Talk page: 1 Start listening, 2 the message box, 3 Open n8n" width="1400" height="788" loading="lazy">
+    <ol class="marks">
+      <li>Open <a href="#talk">Talk</a>, press <b>Start listening</b> and allow the microphone. Ask something, then stop talking. It answers.</li>
+      <li>No microphone? Type here.</li>
+      <li>Press <b>Open n8n</b> for step 2. You are already signed in.</li>
+    </ol>
+
+    <h2 id="docs-brain">2. Write who it is</h2>
+    <p>This is your workflow. Double-click <b>Brain</b>.</p>
+    <img src="guide-workflow.jpg" alt="The workflow with Brain marked" width="1400" height="496" loading="lazy">
+    <img src="guide-brain.jpg" alt="The Brain window: 1 System Message, 2 the X" width="1300" height="995" loading="lazy">
+    <ol class="marks">
+      <li>In <b>System Message</b>, write who your assistant is and what it knows. Invent your own business.</li>
+      <li>Close the window with the X.</li>
+    </ol>
+    <p>An example to copy and change. Keep the last line, because short answers are fast answers:</p>
+    <pre data-example="brain"></pre>
+
+    <h2 id="docs-publish">3. Publish</h2>
+    <p>Without this, your changes do nothing. Click <b>Publish</b> at the top right, then <b>Publish</b> again in the window that opens.</p>
+    <div class="pair"><img src="guide-publish.jpg" alt="The Publish button at the top right" width="900" height="464" loading="lazy"> <img src="guide-publish2.jpg" alt="The second Publish button" width="900" height="720" loading="lazy"></div>
+
+    <h2 id="docs-again">4. Talk to it again</h2>
+    <p>Go back to <a href="#talk">Talk</a> and ask about your business. To change something, repeat steps 2 and 3.</p>
+    <img src="guide-changed.jpg" alt="The assistant answers with prices and hours of the bakery" width="1300" height="311" loading="lazy">
+
+    <h2 id="docs-problems">If something goes wrong</h2>
+    <table>
+      <tr><th>You see</th><th>Do this</th></tr>
+      <tr><td>It doesn't hear you</td><td>Click the icon next to the address bar, allow the microphone and reload the page.</td></tr>
+      <tr><td>It still gives the old answers</td><td>Click <b>Publish</b> in n8n, twice.</td></tr>
+      <tr><td>It reacts to other people</td><td>Turn off <b>Hands-free</b> and press the button for each question.</td></tr>
+      <tr><td>It hears its own voice</td><td>Use headphones.</td></tr>
+      <tr><td>It is slow</td><td>Ask for short answers in Brain: "one or two short sentences, 25 words at most".</td></tr>
+      <tr><td>You broke your workflow</td><td><button type="button" class="plain" id="again">Get a fresh copy of the starter</button>. Your old one stays in n8n.</td></tr>
+      <tr><td>AI off or paused</td><td>Ask the owner to turn it on.</td></tr>
+    </table>
+
+    <h2 id="docs-extra">Extra, only if you want it</h2>
+    <p>Click a line to open it.</p>
+    <details id="docs-voice"><summary>Another voice</summary>
+    <ol>
+      <li>Go to <a href="#api-mouth">the voices</a>, choose one, listen, and copy its name.</li>
+      <li>In n8n, open <b>Mouth</b> and paste the name as the value of <code>voice</code>. You can also change <code>speed</code>, from 0.7 to 1.5.</li>
+      <li>Click <b>Publish</b>.</li>
+    </ol>
+    <img src="guide-mouth.jpg" alt="The value of voice in Mouth" width="800" height="1072" loading="lazy" class="small">
+    </details>
+    <details id="docs-more"><summary>Memory and tools</summary>
+    <p>The starter forgets everything after each answer. To make it remember, click the plus sign under <b>Memory</b>, choose <b>Simple Memory</b>, and click <b>Publish</b>. The normal settings work.</p>
+    <div class="pair"><img src="guide-memory.jpg" alt="The plus sign under Memory" width="870" height="560" loading="lazy"><img src="guide-memory2.jpg" alt="Simple Memory in the list" width="800" height="520" loading="lazy"></div>
+    <p>A tool lets it look something up or work something out. Click the plus sign under <b>Tool</b>. These work here, because they need no internet:</p>
+    <ul>
+      <li><b>Data table Tool</b>: orders, prices, customers. See <a href="#docs-table">Keep orders or prices in a table</a>.</li>
+      <li><b>Code Tool</b>: your own small calculation, in JavaScript.</li>
+      <li><b>Calculator</b>: sums. The AI alone often makes mistakes with numbers.</li>
+    </ul>
+    <p>Give a tool a clear name such as <code>get_price</code>, and say in Brain when to use it. Without that, the AI may invent an answer. <b>Executions</b> in n8n shows whether it was used.</p>
+    </details>
+    <details id="docs-table"><summary>Keep orders or prices in a table</summary>
+    <p>n8n has its own small tables. Your assistant can look things up in them, and save new rows. This example looks up an order:</p>
+    <ol>
+      <li>In n8n, click the house at the top left, then <b>Data tables</b> and <b>Create data table</b>. Call it <code>orders</code>. With <b>Import CSV</b> you can also use a list from Excel.</li>
+      <li>Add the columns <code>order_number</code> and <code>status</code>, both as string, and a few invented rows.</li>
+      <li>Open your workflow. Click the plus sign under <b>Brain</b> at <b>Tool</b>, search for <b>data table</b> and choose <b>Data table Tool</b>. Click its name at the top left of the window and change it to <code>get_order</code>.</li>
+      <li>Set <b>Tool Description</b> to <b>Set Manually</b> and write: "Gives the status of an order. Needs the order number."</li>
+      <li>Change <b>Operation</b> from Insert to <b>Get</b>, and choose your table.</li>
+      <li>Add a condition: column <code>order_number</code>, <b>Equals</b>. At the right of <b>Value</b>, click the small star button (<b>Let the model define this parameter</b>). The AI then fills in the number it heard.</li>
+      <li>In Brain, add: "Use get_order to look up an order. Never guess a status." Then click <b>Publish</b> and ask for one of your orders.</li>
+    </ol>
+    <p>To save something, such as a new appointment, add a second Data table Tool with <b>Operation</b> on <b>Insert</b>, and click the star button for each column.</p>
+    </details>
+    <details id="docs-sleep"><summary>Sleep mode: "go to sleep" and "hey assistant"</summary>
+    <p>You say "go to sleep" and it stays quiet, whatever people say around it, until it hears "hey assistant". This is not in your workflow yet. You add it yourself, with three nodes.</p>
+    <p>The page sends <code>asleep</code> with every message: <code>yes</code> or <code>no</code>. Your workflow decides, and sends <code>asleep</code> back.</p>
+    <ol>
+      <li>In n8n, click the plus sign on the line between <b>Question</b> and <b>Brain</b>, and add a <b>Switch</b> node.</li>
+      <li>Make three routing rules, in this order. The first one that fits wins.<br>
+        Rule 1, it wakes up: <code>{{ $json.plain }}</code> contains <code>hey assistant</code><br>
+        Rule 2, it stays asleep: <code>{{ $('Input webhook').first().json.body.asleep }}</code> is equal to <code>yes</code><br>
+        Rule 3, it goes to sleep: <code>{{ $json.plain }}</code> contains <code>go to sleep</code></li>
+      <li>Under <b>Options</b>, add <b>Fallback Output</b> and choose <b>Extra Output</b>. That is for every other question.</li>
+      <li>Connect rule 1 and the extra output to <b>Brain</b>. Rules 2 and 3 must not go to Brain.</li>
+      <li>Connect rule 2 to a new <b>Respond to Webhook</b> node. Respond with JSON, and use this as an expression:<pre>{{ { heard: $json.question, asleep: true } }}</pre></li>
+      <li>Connect rule 3 to another <b>Respond to Webhook</b> node:<pre>{{ { heard: $json.question, reply: "Good night. Say hey assistant to wake me up.", asleep: true } }}</pre></li>
+      <li>Click <b>Publish</b>. Then try it hands-free: "go to sleep", then any question, then "hey assistant, what is two plus three?"</li>
+    </ol>
+    <p>Choose your own wake words if you like. Use common English words, because made-up names are often misheard. With a sleep mode in your workflow, the page also falls asleep by itself after a minute of silence.</p>
+    </details>
+    <details id="docs-present"><summary>Hand in and present</summary>
+    <p>To hand in your workflow, open its menu (three dots next to its name) and choose <b>Export JSON</b>. If n8n shows an advert first, click <b>Skip</b>. The file does not contain your key, but it does contain your webhook addresses.</p>
+    <img src="guide-export.jpg" alt="The menu: 1 three dots, 2 Export JSON" width="1000" height="750" loading="lazy" class="small">
+    <p>Before you present:</p>
+    <ul>
+      <li>Click <b>Publish</b>, then ask every question of your demo once on Talk. The first answer after a break is the slowest.</li>
+      <li>Use headphones. In a loud room, turn Hands-free off.</li>
+      <li>If the microphone fails, type the question. Everything else works the same.</li>
+      <li>Be able to say what every node does. <a href="#docs-how">What every node does</a> lists them, and <b>Executions</b> shows a real example with the data in every step.</li>
+      <li>Take a screenshot of your workflow and of a good conversation, in case the internet or the AI is down.</li>
+    </ul>
+    </details>
+    <details id="docs-how"><summary>What every node does</summary>
+    <p>A webhook is an address that starts your workflow when something is sent to it. Your workflow has two.</p>
+    <table>
+      <tr><th>Webhook</th><th>Gets</th><th>What n8n does</th><th>Sends back</th></tr>
+      <tr><td>Input</td><td><code>audio</code> (a recording) or <code>text</code>, plus <code>sessionId</code> and <code>asleep</code></td><td>Ears turns voice into text, Brain writes the answer</td><td>JSON with <code>heard</code> and <code>reply</code></td></tr>
+      <tr><td>Output</td><td><code>text</code></td><td>Mouth reads the text aloud</td><td>An MP3 sound file</td></tr>
+    </table>
+    <p>The nodes, in order:</p>
+    <table>
+      <tr><th>Node</th><th>What it does</th></tr>
+      <tr><td>Input webhook</td><td>Receives what the page sends.</td></tr>
+      <tr><td>Typed text?</td><td>Text goes straight to Question. Voice goes to Ears first.</td></tr>
+      <tr><td>Ears</td><td>Sends the recording to the AI and gets the words back.</td></tr>
+      <tr><td>Question</td><td>Puts the words in one place, wherever they came from. <code>plain</code> is the same text in small letters without commas, which is easier to compare.</td></tr>
+      <tr><td>Brain</td><td>Sends your instructions and the question to the AI Model.</td></tr>
+      <tr><td>Send answer</td><td>Returns the text to the page.</td></tr>
+      <tr><td>Output webhook, Mouth, Send audio</td><td>Receive the text, turn it into voice, return the sound.</td></tr>
+    </table>
+    </details>
+    <details id="docs-yours"><summary>More you can change</summary>
+    <table>
+      <tr><th>To change</th><th>Open</th><th>Edit</th></tr>
+      <tr><td>Who it is and what it knows</td><td>Brain</td><td>System Message</td></tr>
+      <tr><td>The date and time it knows</td><td>Brain</td><td>The AI does not know what day it is. Set System Message to <b>Expression</b> and add: <code>Now it is {{ $now.toFormat('cccc d LLLL yyyy, HH:mm') }}.</code></td></tr>
+      <tr><td>How freely it answers</td><td>AI Model</td><td>Sampling Temperature. 0.2 is steady, 1 is more creative.</td></tr>
+      <tr><td>How long the answers are</td><td>AI Model</td><td>Maximum Number of Tokens. More than 250 (about 180 words) is not possible here. A line in Brain such as "one or two short sentences" works better.</td></tr>
+      <tr><td>The webhook address</td><td>Input webhook, Output webhook</td><td>Path. Nobody else can have the same one. The Talk page finds the new address by itself.</td></tr>
+    </table>
+    <p>Always click <b>Publish</b> after a change. Without it, the webhooks keep using the old version.</p>
+    <p>To see what happened inside a run, open <b>Executions</b> in n8n and click a run. Each node shows what came in and what went out.</p>
+    </details>
+    <details id="docs-talk"><summary>The Talk page</summary>
+    <table>
+      <tr><th>Part</th><th>What it does</th></tr>
+      <tr><td>Start listening</td><td>Turns the microphone on. While it thinks or speaks, the same button cancels or skips the answer.</td></tr>
+      <tr><td>Type a message</td><td>Skips the microphone. Good for tests and in a loud room.</td></tr>
+      <tr><td>Hands-free</td><td>It hears by itself when you talk. Without it, press <b>Speak</b> for every question.</td></tr>
+      <tr><td>Read answers aloud</td><td>Turn it off to get only text. That is faster.</td></tr>
+      <tr><td>Play</td><td>Plays an old answer again.</td></tr>
+      <tr><td>New conversation</td><td>Clears the page and starts with an empty memory.</td></tr>
+      <tr><td>Your webhooks</td><td>The two addresses of your workflow.</td></tr>
+      <tr><td>Last message, step by step</td><td>What was sent, what came back, and after how many seconds you heard the first words.</td></tr>
+    </table>
+    <p>Talk always uses the published version of your workflow. The <a href="#pc">PC</a> page shows how busy the computer with the AI is.</p>
+    </details>
+    <details id="docs-hands"><summary>How hands-free works</summary>
+    <p>On <a href="#talk">Talk</a>, <b>Hands-free</b> is already ticked. Press <b>Start listening</b>, and from then on:</p>
+    <ul>
+      <li>It hears by itself when you start and stop talking. No button.</li>
+      <li>If you go on talking while it is thinking, it waits, joins the parts and answers them together. n8n then shows an extra run for the first part.</li>
+      <li>After every answer it listens again.</li>
+      <li>Talk while it is speaking, and it stops and listens to you.</li>
+    </ul>
+    <p>Headphones work best, so it does not hear its own voice. While it thinks or speaks, it ignores people who are much quieter than you. When it is listening, it can still take somebody next to you for you. In a loud room, turn Hands-free off and press the button for each question. It stops listening when you leave the page.</p>
+    </details>
+    <details id="docs-page"><summary>Use your own web page</summary>
+    <p>Your page can be on any website. It sends the message to the input webhook, then the answer to the output webhook.</p>
+    <pre data-example="page"></pre>
+    </details>
+    <details id="docs-nodes"><summary>What works in this n8n</summary>
+    <table>
+      <tr><th>Works</th><th>Does not work</th></tr>
+      <tr><td>AI Agent, Basic LLM Chain, Simple Memory, and the tools above</td><td>Other AI services such as OpenAI, Gemini or Claude</td></tr>
+      <tr><td>Webhook, If, Switch, Edit Fields, Merge, Wait, Schedule Trigger</td><td>Gmail, Google Sheets, WhatsApp, Telegram and every other online service</td></tr>
+      <tr><td>Data table</td><td>Vector Store and Embeddings</td></tr>
+      <tr><td>Code, in JavaScript</td><td>Code in Python</td></tr>
+      <tr><td>HTTP Request to <code>http://ai/v1</code></td><td>HTTP Request to websites</td></tr>
+      <tr><td></td><td>Execute Command, SSH, Git, reading files of the server, and community nodes</td></tr>
+    </table>
+    <p>For an AI Model node, choose the credential <b>Class AI</b> and the model <code>voice-assistant-chat</code>, and turn <b>Use Responses API</b> off.</p>
+    </details>
+    <details id="docs-other"><summary>More problems and what to do</summary>
+    <table>
+      <tr><th>You see</th><th>Do this</th></tr>
+      <tr><td>The workflow stopped</td><td>Open <b>Executions</b> in n8n, click the newest run and look for the red node.</td></tr>
+      <tr><td>"Editing in another tab" in n8n</td><td>Your workflow is open twice. Close the other tab, or click <b>Edit here</b>.</td></tr>
+      <tr><td>Your changes in a second workflow do nothing</td><td>Talk only uses the workflow named on the Talk page. Copy your nodes into that one.</td></tr>
+      <tr><td>It says things like [Hotel Name]</td><td>You used a template and did not fill in everything. In Brain, replace every part in square brackets, or delete that line.</td></tr>
+      <tr><td>It invents prices or facts</td><td>Write them in Brain, or add a tool and tell Brain when to use it.</td></tr>
+      <tr><td>It ignores the start of your instructions</td><td>They are too long. Keep Brain under about 1500 words, and put lists in a <a href="#docs-table">data table</a>.</td></tr>
+      <tr><td>A node says it can't reach an address</td><td>This n8n has no internet. See <a href="#docs-nodes">What works in this n8n</a>.</td></tr>
+      <tr><td>It understood something else</td><td>Speak English or French, closer to the microphone. Or type.</td></tr>
+      <tr><td>It writes the answer but does not read it</td><td>The voice can't read Arabic. In Brain, add "Always answer in English." and remove every line that asks for another language.</td></tr>
+      <tr><td>Too many requests, or busy</td><td>Wait a minute.</td></tr>
+    </table>
+    </details>
+    <details id="docs-limits"><summary>Good to know</summary>
+    <ul>
+      <li>The AI answers one person at a time. If several people ask together, you wait a little. The top of the page shows how many are waiting.</li>
+      <li>You stay signed in for 7 days on the same browser. Your name and password are in n8n: click your initials at the bottom left, then <b>Settings</b>.</li>
+      <li>n8n deletes old runs after 3 days, so take screenshots of the ones you need.</li>
+      <li>The AI can be wrong. Check important facts.</li>
+      <li>Use invented data only. No real names, passwords or private documents. The owner of this n8n can open every workflow.</li>
+      <li>This runs on a home computer and can be off at any time. Test early, and export your workflow.</li>
+    </ul>
+    </details>
+  </main>
+
+  <main id="pc" class="text" hidden>
+    <h1>The PC, live</h1>
+    <p id="pc-note">Everybody's AI runs on this one computer. When the graphics card is busy, answers take longer.</p>
+    <div id="meters"></div>
+    <h2>Models that are on</h2>
+    <div class="scroll"><table id="models"></table></div>
+    <p class="quiet">Memory of Whisper and Kokoro is an estimate. Windows and other programs use the rest.</p>
+  </main>
+
+  <main id="class" class="text" hidden>
+    <h1>Class</h1>
+    <h2>Add classmates</h2>
+    <p id="open-state"></p>
+    <div id="invite">
+      <p id="invite-text"></p>
+      <div class="copy" data-copy="link"></div>
+      <p><button type="button" id="copy-message">Copy a message for WhatsApp</button></p>
+    </div>
+    <p><button type="button" id="toggle-open"></button></p>
+    <p><label class="light"><input type="checkbox" id="approve"> I decide who gets in</label></p>
+    <div id="asking"><h2>Who wants to join</h2><div class="scroll"><table id="requests"></table></div></div>
+    <form id="code"><label>Class code<input name="code" maxlength="40" autocapitalize="off" spellcheck="false"></label><button>Change code</button><p class="error" role="alert"></p></form>
+    <p class="quiet">If you change the code, the old link stops working. People who already joined keep their account.</p>
+    <h2>AI</h2>
+    <p id="ai-state"></p>
+    <p><button type="button" id="toggle-ai"></button></p>
+    <h2>Who joined</h2>
+    <div class="scroll"><table id="students"></table></div>
+    <p class="quiet">Blocking stops the AI for that person. Their n8n account stays; you can remove it in n8n under Settings, Users.</p>
+    <p class="quiet">If somebody forgot their password: in n8n, open Settings, Users, click the three dots next to their name and choose Copy Password Reset Link. Send it to that person only.</p>
+  </main>
+</div>
+</body>
+</html>

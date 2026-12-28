@@ -1,0 +1,11 @@
+# Your keys and settings
+.env
+# Made by the programs
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+gpu-voice/models/
+gpu-voice/server.log
+gpu-voice/server.pid
+test-output/

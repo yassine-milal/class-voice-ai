@@ -1,0 +1,8 @@
+faster-whisper==1.2.1
+kokoro-onnx==0.6.1
+numpy==2.5.5
+psutil>=6
+# NVIDIA card with CUDA 12. Newer onnxruntime-gpu versions need CUDA 13, which older cards (Pascal) don't support.
+onnxruntime-gpu==1.26.0
+nvidia-cudnn-cu12==9.10.2.21
+nvidia-cufft-cu12==11.4.1.4

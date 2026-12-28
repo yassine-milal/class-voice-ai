@@ -1,0 +1,10 @@
+fastapi==0.168.4
+uvicorn==0.58.0
+httpx==0.29.0
+python-multipart==0.0.37
+numpy==2.5.5
+faster-whisper==1.2.1
+ctranslate2==4.9.5
+av==17.0.0  # faster-whisper 1.2.1 breaks with newer PyAV
+kokoro-onnx==0.6.1
+onnxruntime==1.32.0

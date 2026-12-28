@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "Browser tests of the class platform. They use the Chrome or Edge that is already installed.",
+  "dependencies": { "playwright-core": "^1.50.0" }
+}
