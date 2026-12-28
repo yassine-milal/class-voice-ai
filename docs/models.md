@@ -2,6 +2,8 @@
 
 **Inference** means: using a model that is already trained. You give it something, it calculates, and it gives something back. Nothing is learned and nothing is saved. Your question does not change the model.
 
+The program that does the calculating is the **inference engine**. The model is only a big file of numbers, a bit like a song on a disc, and the engine is the player. Different models need different players, so there are three here.
+
 One spoken question uses three models, one after another:
 
 ```
@@ -13,17 +15,25 @@ your voice ──> Whisper ──> text ──> Qwen3-VL ──> text ──> Ko
 |---|---|---|---|
 | Job | Voice to text | Text (or a picture) to text | Text to voice |
 | Size | 809 million numbers | 4 billion numbers | 82 million numbers |
-| Runs in | faster-whisper | Ollama | ONNX Runtime |
+| Inference engine | CTranslate2, through faster-whisper | Ollama, which uses GGML (from llama.cpp) | ONNX Runtime |
 | Video memory | about 0.8 GB | about 3.3 GB | about 0.5 GB |
 | Time for a short question | about 0.3 s | about 1 s | about 0.5 s |
 
 Measured on a Quadro P4000. The "numbers" are the parameters: what the model learned in training.
 
+**Why these engines?**
+
+- **CTranslate2** is made for models like Whisper. It is faster than the original program and needs less memory.
+- **Ollama** is the easiest way to run a chat model. It downloads it, keeps it loaded and speaks the OpenAI format.
+- **ONNX Runtime** runs models from many different makers, and Kokoro is available in its format.
+
+They share the graphics card through **CUDA**, NVIDIA's software for calculating on it.
+
 ## 1. Whisper: from voice to text
 
 **In:** a recording. **Out:** `What time do you open?`
 
-1. A small helper model (Silero) cuts out the silence. Whisper invents words when it hears nothing, so this matters.
+1. A small helper model (Silero, on ONNX Runtime) cuts out the silence. Whisper invents words when it hears nothing, so this matters.
 2. The sound becomes a **picture of the sound**: time from left to right, low to high tones from bottom to top.
 3. The first half of the model, the *encoder*, looks at the whole picture once.
 4. The second half, the *decoder*, writes the text piece by piece. For each piece it looks back at the picture and at what it already wrote. It keeps the 3 best versions in mind and picks the best one at the end.

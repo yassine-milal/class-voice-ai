@@ -2,6 +2,15 @@
 
 A whole class builds voice assistants in [n8n](https://n8n.io), and all the AI runs on **one** computer. Students need a browser and a microphone. No graphics card, no installation, no paid AI service.
 
+## Why I made this
+
+My class got an assignment: build an AI that you can talk to. Many students couldn't do it, for two reasons:
+
+1. **You need experience with computers.** Before you hear a single word, you have to install Docker, inference engines and models, and connect them all with keys and ports.
+2. **You need a good PC.** These models are slow on a normal laptop without a graphics card.
+
+So I put all of that on one computer. The students open a website and start with the part that the assignment is really about: building their own assistant.
+
 ![The Talk page: press the button, ask something, and hear the answer](docs/images/talk.jpg)
 
 **Every student gets**
@@ -51,6 +60,19 @@ n8n ──> dashboard (one fair line) ──> AI service ──> Ollama    Qwen3
                                                └──> Kokoro    text to voice
 ```
 
+**Which inference engine runs which model.** An inference engine is the program that runs a trained model:
+
+| Job | Model | Inference engine |
+|---|---|---|
+| Voice to text | Whisper large-v3-turbo | [faster-whisper](https://github.com/SYSTRAN/faster-whisper), which uses [CTranslate2](https://github.com/OpenNMT/CTranslate2) |
+| Writing the answer | Qwen3-VL 4B | [Ollama](https://github.com/ollama/ollama), which uses [GGML](https://github.com/ggml-org/ggml), the library behind llama.cpp |
+| Text to voice | Kokoro 82M | [ONNX Runtime](https://github.com/microsoft/onnxruntime) |
+| Cutting out the silence | Silero VAD | ONNX Runtime |
+
+All of them use CUDA on an NVIDIA card, except the last one, which is tiny and runs on the processor. How each model works inside is in [how each model runs](docs/models.md).
+
+**The folders**
+
 | Folder | What is in it |
 |---|---|
 | [`manage.py`](manage.py) | Installs, starts and stops everything |
@@ -60,7 +82,7 @@ n8n ──> dashboard (one fair line) ──> AI service ──> Ollama    Qwen3
 | [`docs/`](docs) | Installation, tutorial, how it works, how the models run |
 | [`tests/`](tests) | Tests that use it like a student |
 
-More: [how it works](docs/how-it-works.md), and [how each model runs](docs/models.md), explained simply.
+More about why it is built this way: [how it works](docs/how-it-works.md).
 
 ## How fast, and for how many
 
